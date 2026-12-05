@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Installs LineageOS 23.2 (Android 16) on the Lumia 950 XL (cityman).
+    Installs LineageOS 23.2 (Android 16) on the Lumia 950 (talkman).
 
 .DESCRIPTION
     Full    Phone still on Windows (10 Mobile or WOA), unlocked with WPInternals.
@@ -14,10 +14,8 @@
     Update  Phone already on this LineageOS 23.2 port. Boots the Android 16 TWRP
             and sideloads the ROM. Data is kept.
 
-    Bootloader: every mode installs the LK in the 'lk' folder (lk2nd with a driver
-    for the 950 XL panel: the fastboot menu is shown on screen). Full writes it to
-    EFIESP instead of the official LK; Clean and Update replace the LK in the aboot
-    partition when it is a different one, unless -KeepLk is given.
+    Bootloader: the LK in the 'lk' folder is for the 950 XL panel and is not
+    written. The Lumia 950 keeps the bootloader it already has.
 
     Google apps: put the GApps zip in the 'gapps' folder (or pass -Gapps) and it is
     sideloaded right after the ROM. An update over a system with GApps needs it:
@@ -29,13 +27,13 @@
 .EXAMPLE
     .\installer.ps1
 .EXAMPLE
-    .\installer.ps1 -Mode Update -Rom D:\lineage-23.2-20261030-UNOFFICIAL-cityman.zip
+    .\installer.ps1 -Mode Update -Rom D:\lineage-23.2-20261030-UNOFFICIAL-talkman.zip
 #>
 [CmdletBinding()]
 param(
     [ValidateSet('', 'Full', 'Clean', 'Update')]
     [string]$Mode = '',
-    # ROM zip. Default: the only lineage-23.2-*-cityman.zip in the 'rom' folder.
+    # ROM zip. Default: the only lineage-23.2-*-talkman.zip in the 'rom' folder.
     [string]$Rom = '',
     # Expected SHA-256 of the ROM zip. Default: SHA256SUMS (or <zip>.sha256) next to the zip.
     [string]$RomSha256 = '',
@@ -600,9 +598,12 @@ function Resolve-Rom {
     $path = $Rom
     if (-not $path) {
         $dir = Join-Parts @($Root, 'rom')
-        $zips = @(Get-ChildItem -LiteralPath $dir -Filter 'lineage-23.2-*-cityman.zip' -File -ErrorAction SilentlyContinue)
+        $zips = @(Get-ChildItem -LiteralPath $dir -Filter 'lineage-23.2-*-talkman.zip' -File -ErrorAction SilentlyContinue)
         if ($zips.Count -eq 0) {
-            Stop-Install "No ROM found. Put lineage-23.2-...-UNOFFICIAL-cityman.zip and its SHA256SUMS in $dir, or pass -Rom <path>."
+            $zips = @(Get-ChildItem -LiteralPath $dir -Filter 'lineage-23.2-*-cityman.zip' -File -ErrorAction SilentlyContinue)
+        }
+        if ($zips.Count -eq 0) {
+            Stop-Install "No ROM found. Put lineage-23.2-...-UNOFFICIAL-talkman.zip and its SHA256SUMS in $dir, or pass -Rom <path>."
         }
         if ($zips.Count -gt 1) {
             Stop-Install "More than one ROM zip in $dir ($(($zips | ForEach-Object { $_.Name }) -join ', ')). Keep one, or pass -Rom <path>."
@@ -647,8 +648,10 @@ function Resolve-Rom {
                 if ($l -match '^pre-device=(.*)$') { $devices = $Matches[1].Trim() }
                 if ($l -match '^post-sdk-level=(\d+)') { $sdk = $Matches[1] }
             }
-            if ($devices -and (($devices -split ',') -notcontains 'cityman')) {
-                Stop-Install "$name is for '$devices', not for the Lumia 950 XL (cityman)."
+            $okDevice = $false
+            foreach ($d in ($devices -split ',')) { if ($d -eq 'talkman' -or $d -eq 'cityman') { $okDevice = $true } }
+            if ($devices -and -not $okDevice) {
+                Stop-Install "$name is for '$devices', not for the Lumia 950 (talkman)."
             }
             if ($sdk -and [int]$sdk -lt 36) {
                 Stop-Install "$name is an Android SDK $sdk build. This installer and its TWRP are for LineageOS 23.2 (Android 16, SDK 36)."
@@ -663,7 +666,7 @@ function Resolve-Rom {
         $zip.Dispose()
     }
     $script:RomPath = $path
-    Write-Ok "Flashable zip for cityman; boot.img $($script:BootSize) bytes."
+    Write-Ok "Flashable zip for talkman; boot.img $($script:BootSize) bytes."
 }
 
 function Resolve-Gapps {
@@ -863,9 +866,8 @@ function Install-Efiesp {
         @{ Src = 'ui/boot.ums.connected.bmpx'; Dst = (Join-Parts @($bootDir, 'ui', 'boot.ums.connected.bmpx')) },
         @{ Src = 'ui/boot.ums.disconnected.bmpx'; Dst = (Join-Parts @($bootDir, 'ui', 'boot.ums.disconnected.bmpx')) },
         @{ Src = 'ui/boot.ums.waiting.bmpx'; Dst = (Join-Parts @($bootDir, 'ui', 'boot.ums.waiting.bmpx')) },
-        @{ Path = $script:LkPath; Dst = (Join-Parts @($efi, 'emmc_appsboot.mbn')) }
     )
-    Confirm-Word "EFIESP: $efi. The BCD is replaced and the Developer Menu, boot shim, Stage2 and LK (with the bootloader menu) are copied there (the files they replace are backed up first)." 'YES' 'Stopped before changing EFIESP. Nothing was written.'
+    Confirm-Word "EFIESP: $efi. The BCD is replaced and the Developer Menu, boot shim and Stage2 are copied there (the files they replace are backed up first). The bootloader is not replaced." 'YES' 'Stopped before changing EFIESP. Nothing was written.'
 
     $bk = Join-Parts @($script:BackupDir, 'EFIESP')
     foreach ($c in $copies) {
@@ -1023,29 +1025,9 @@ function Invoke-Provisioning {
     }
 }
 
-# Clean and Update, in TWRP: replace the LK in aboot when it is not this installer's.
+# The 950 XL LK is not written. It drives the XL panel, so the 950 bootloader screen stays black.
 function Update-Lk {
-    if ($KeepLk) {
-        Write-Info 'LK in the aboot partition left as it is (-KeepLk).'
-        return
-    }
-    Write-Step 'Bootloader (LK) with the menu on screen'
-    $r = Invoke-Helper 'lk-sha' 120 -AllowFail -Quiet
-    if (-not $r.Ok) {
-        Write-Warn "Could not read the LK in the aboot partition ($($r.Message)). LK is left as it is."
-        return
-    }
-    if ($r.Message -eq $script:LkSha) {
-        Write-Ok 'The LK in aboot is already this one.'
-        return
-    }
-    Write-Info 'Replacing the LK in the aboot partition: fastboot will show its menu on screen.'
-    Send-File $script:LkPath '/tmp/emmc_appsboot.mbn'
-    $fix = Invoke-Helper "put-lk /tmp/emmc_appsboot.mbn $($script:LkSha)" 120 -AllowFail
-    if (-not $fix.Ok) {
-        Stop-Install "LK could not be written to aboot: $($fix.Message). Do not reboot the phone (it is in TWRP): run the installer again, or ask for help."
-    }
-    Write-Ok 'LK updated.'
+    Write-Info 'LK in the aboot partition left as it is. The 950 XL LK drives the wrong panel.'
 }
 
 function Invoke-Wipe {
