@@ -10,4 +10,6 @@
 !/twrp/README.txt
 /gapps/*
 !/gapps/README.txt
+/release/*
+!/release/RELEASE-NOTES.md
 /platform-tools/

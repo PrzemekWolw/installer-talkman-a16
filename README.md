@@ -9,6 +9,23 @@ kernel: Android 16's installer aborts on the older TWRP kernel (no `MADV_WIPEONF
 Experimental. It erases Windows on the phone (full install) or all user data
 (clean install). Your warranty is void and you do this at your own risk.
 
+## Current release
+
+Build 2026-12-06, tested on a Lumia 950. Files and SHA-256 in
+[`release/RELEASE-NOTES.md`](release/RELEASE-NOTES.md):
+
+| File | SHA-256 |
+|---|---|
+| `lineage-23.2-20261206-UNOFFICIAL-talkman.zip` | `bc5ab36ed20912d0f7929304f5a8ea0d373a89c690b7ed5d0e3bb55878b6957b` |
+
+Works: boot, touch, sound, Wi-Fi, rear and front camera (also in Arco), flashlight, modem start
+and IMEI. Does not work: iris unlock. Not tested: SIM, calls, mobile data, VoLTE, NFC.
+
+To install: download the zip, create `rom\SHA256SUMS` with the line
+`bc5ab36ed20912d0f7929304f5a8ea0d373a89c690b7ed5d0e3bb55878b6957b  lineage-23.2-20261206-UNOFFICIAL-talkman.zip`
+(or pass `-RomSha256 bc5ab36e...957b`), get `twrp-cityman-a16.img` into `twrp\`, then run
+`installer.bat`.
+
 ## Modes
 
 | Mode | Phone before | What happens | Data |
@@ -17,13 +34,12 @@ Experimental. It erases Windows on the phone (full install) or all user data
 | **Clean** | LK and Android partitions already there (for example LineageOS 18.1 from the official installer, or an earlier build of this port) | Android 16 TWRP, format data, wipe cache and Dalvik, ROM | All data erased, internal storage included |
 | **Update** | This LineageOS 23.2 port | Android 16 TWRP, ROM | Kept |
 
-**Bootloader menu.** Every mode installs the LK in `lk\` (lk2nd with a driver for the
-950 Duke panel): in fastboot the phone shows the lk2nd menu, Reboot, Continue, Recovery,
-Bootloader, EDL and Shutdown, with the volume keys to move and the power key to select.
-The official LK leaves the screen black there. Full writes it to EFIESP in place of
-the official LK. Clean and Update read the LK in the `aboot` partition and replace it
-when it is a different one (for example the official LK), before the ROM;
-`-KeepLk` leaves it as it is. Details in [Bootloader (LK)](#bootloader-lk).
+**Bootloader.** Every mode installs the LK in `lk\` (lk2nd, the same file as the 950 XL
+installer's). On the 950 its screen stays black in fastboot, but USB and fastboot work, and the installer
+needs nothing from the screen. Full writes it to EFIESP in place of the official LK.
+Clean and Update read the LK in the `aboot` partition and replace it when it is a
+different one (for example the official LK), before the ROM; `-KeepLk` leaves it as it
+is. Details in [Bootloader (LK)](#bootloader-lk).
 
 ## Requirements
 
@@ -51,7 +67,7 @@ Download this repository, then put next to `installer.bat`:
 | `twrp\` | `twrp-cityman-a16.img` | [release page](https://github.com/giannoccarol/android_device_msft_cityman/releases) of the cityman device tree (the Android 16 TWRP built for the 950 XL; there is no talkman build yet) |
 | `official\` | the official installer at commit `5c215fd` | downloaded by the installer in full mode (about 110 MB), or put it there yourself |
 | `gapps\` | optional: one GApps zip for Android 16, arm64 (for example NikGapps core) | the GApps project's page |
-| `lk\` | `emmc_appsboot.mbn`, LK with the bootloader menu on screen | included in this repository (see [Bootloader (LK)](#bootloader-lk)) |
+| `lk\` | `emmc_appsboot.mbn`, lk2nd LK (lk1st-msm8994) | included in this repository (see [Bootloader (LK)](#bootloader-lk)) |
 
 **Google apps.** An update replaces the system partition, and GApps live there: if the
 phone has GApps, put the same GApps zip in `gapps\` before an update. The installer
@@ -101,7 +117,7 @@ A log of each run is written to `logs\`.
    the BCD, `bootshim.efi`, `Stage2.efi`, `developermenu.efi`, the UI images, as the
    official `installer.bat` does, and LK (`emmc_appsboot.mbn`) from `lk\`.
 4. Eject the phone's drives and hold the power key until it restarts. After some text
-   the phone shows the lk2nd menu: it is in LK (fastboot). If Windows shows an unknown
+   the screen goes black: the phone is in LK (fastboot). If Windows shows an unknown
    "Android" device, install the USB driver.
 5. The installer boots the official TWRP, saves the 15 provisioning partitions
    (`APDP DBI DDR DPO DPP LIMITS MODEM_FS1 MODEM_FS2 MODEM_FSC MODEM_FSG MSADP SEC SSD
@@ -130,15 +146,16 @@ The first boot takes several minutes, longer after a clean install.
 
 ## Bootloader (LK)
 
-`lk\emmc_appsboot.mbn` is lk2nd built as lk1st (the first bootloader after the boot shim)
-for the Lumia 950, from the
+`lk\emmc_appsboot.mbn` is lk2nd built as lk1st (the first bootloader after the boot shim),
+project `lk1st-msm8994`, from the
 [`cityman` branch of giannoccarol/lk2nd-cityman](https://github.com/giannoccarol/lk2nd-cityman/tree/cityman)
-(see `lk\README.txt` for the commit and build options), with a driver for the 950 Duke panel:
+(see `lk\README.txt` for the commit and build options). It is the same file as the 950 XL
+installer's LK:
 
-- the UEFI switches the display off before LK starts, so the official LK cannot reuse
-  the screen and fastboot stays black; this LK powers the panel up again (the same rails
-  and voltages as the Android kernel) and drives it, then shows the lk2nd menu;
-- Android is started exactly as before; the kernel sets the panel up again on its own.
+- on the 950 it picks the talkman device tree from the ROM `boot.img` by chip id (the
+  950 XL panel driver leaves the screen black) and starts Android; fastboot works over USB;
+- the `lk1st-msm8992` builds hang on the 950 before USB comes up (black screen, no
+  fastboot), so they are not used.
 
 To go back to the official LK: run Update with the official file in `lk\` and its
 SHA-256 in `checksums.sha256`, or from TWRP mount `aboot` (vfat) and copy the official
@@ -147,7 +164,7 @@ SHA-256 in `checksums.sha256`, or from TWRP mount `aboot` (vfat) and copy the of
 
 ## Differences from the official installer
 
-- LK is the one in `lk\` (bootloader menu on screen) instead of the official
+- LK is the one in `lk\` (lk2nd) instead of the official
   `DATA\emmc_appsboot.mbn`, and Clean and Update bring it to phones installed earlier.
 - After provisioning, the Android 16 TWRP is booted with `fastboot boot` and the ROM is
   installed by the installer (format, sideload, checks) instead of asking for a

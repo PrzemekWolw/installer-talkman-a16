@@ -14,8 +14,8 @@
     Update  Phone already on this LineageOS 23.2 port. Boots the Android 16 TWRP
             and sideloads the ROM. Data is kept.
 
-    Bootloader: every mode installs the LK in the 'lk' folder (lk2nd for the 950 panel:
-    the fastboot menu is shown on screen). Full writes it to EFIESP instead of the
+    Bootloader: every mode installs the LK in the 'lk' folder (lk2nd, lk1st-msm8994).
+    Full writes it to EFIESP instead of the
     official LK; Clean and Update replace the LK in the aboot partition when it is a
     different one, unless -KeepLk is given.
 
@@ -81,7 +81,7 @@ $PlatformToolsZip = "platform-tools_r$PlatformToolsVersion-win.zip"
 $PlatformToolsZipUrl = "https://dl.google.com/android/repository/$PlatformToolsZip"
 $UsbDriverUrl = 'https://developer.android.com/studio/run/win-usb'
 $RemoteHelper = '/tmp/talkman-a16-helper.sh'
-# LK with the bootloader menu on screen (lk2nd, branch cityman, lk1st-msm8992 for the 950; see lk/README.txt).
+# LK (lk2nd, branch cityman, lk1st-msm8994; see lk/README.txt).
 $LkRel = 'lk/emmc_appsboot.mbn'
 $LkSourceUrl = 'https://github.com/giannoccarol/lk2nd-cityman/tree/cityman'
 $Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -728,7 +728,7 @@ function Resolve-Lk {
     Assert-Pinned $LkRel $sha "The LK file $path" 'Download the installer again.'
     $script:LkPath = $path
     $script:LkSha = $sha
-    Write-Ok "LK with the bootloader menu: $path"
+    Write-Ok "LK (lk2nd): $path"
 }
 
 function Get-OfficialFile([string]$Rel) {
@@ -870,7 +870,7 @@ function Install-Efiesp {
         @{ Src = 'ui/boot.ums.waiting.bmpx'; Dst = (Join-Parts @($bootDir, 'ui', 'boot.ums.waiting.bmpx')) },
         @{ Path = $script:LkPath; Dst = (Join-Parts @($efi, 'emmc_appsboot.mbn')) }
     )
-    Confirm-Word "EFIESP: $efi. The BCD is replaced and the Developer Menu, boot shim, Stage2 and LK (with the bootloader menu) are copied there (the files they replace are backed up first)." 'YES' 'Stopped before changing EFIESP. Nothing was written.'
+    Confirm-Word "EFIESP: $efi. The BCD is replaced and the Developer Menu, boot shim, Stage2 and LK are copied there (the files they replace are backed up first)." 'YES' 'Stopped before changing EFIESP. Nothing was written.'
 
     $bk = Join-Parts @($script:BackupDir, 'EFIESP')
     foreach ($c in $copies) {
@@ -1034,7 +1034,7 @@ function Update-Lk {
         Write-Info 'LK in the aboot partition left as it is (-KeepLk).'
         return
     }
-    Write-Step 'Bootloader (LK) with the menu on screen'
+    Write-Step 'Bootloader (LK)'
     $r = Invoke-Helper 'lk-sha' 120 -AllowFail -Quiet
     if (-not $r.Ok) {
         Write-Warn "Could not read the LK in the aboot partition ($($r.Message)). LK is left as it is."
@@ -1044,7 +1044,7 @@ function Update-Lk {
         Write-Ok 'The LK in aboot is already this one.'
         return
     }
-    Write-Info 'Replacing the LK in the aboot partition: fastboot will show its menu on screen.'
+    Write-Info 'Replacing the LK in the aboot partition.'
     Send-File $script:LkPath '/tmp/emmc_appsboot.mbn'
     $fix = Invoke-Helper "put-lk /tmp/emmc_appsboot.mbn $($script:LkSha)" 120 -AllowFail
     if (-not $fix.Ok) {
