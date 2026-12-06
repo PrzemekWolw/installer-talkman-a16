@@ -10,7 +10,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(dirname "$HERE")
 OFFICIAL=${1:?official installer dir}
 TWRP=${2:?twrp-cityman-a16.img}
-T=$(mktemp -d "${TMPDIR:-/tmp}/cityman-installer-test.XXXXXX")
+T=$(mktemp -d "${TMPDIR:-/tmp}/talkman-installer-test.XXXXXX")
 PASS=0; FAIL=0
 
 # Official installer copy with CRLF shell scripts (as a Windows git checkout may give).
@@ -21,11 +21,11 @@ sed 's/$/\r/' "$OFFICIAL/provision.sh" > "$T/official/provision.sh"
 
 # Small fake ROM zip and its SHA256SUMS.
 mkdir -p "$T/rom"
-ROM="$T/rom/lineage-23.2-20261030-UNOFFICIAL-cityman.zip"
+ROM="$T/rom/lineage-23.2-20261030-UNOFFICIAL-talkman.zip"
 python3 -I - "$ROM" <<'PY'
 import os, sys, zipfile
 with zipfile.ZipFile(sys.argv[1], 'w') as z:
-    z.writestr('META-INF/com/android/metadata', 'ota-type=BLOCK\npost-sdk-level=36\npre-device=cityman,talkman,angler\n')
+    z.writestr('META-INF/com/android/metadata', 'ota-type=BLOCK\npost-sdk-level=36\npre-device=talkman,angler\n')
     z.writestr('META-INF/com/google/android/update-binary', 'fake')
     z.writestr('boot.img', b'ANDROID!' + os.urandom(3 * 4096 - 8))
 PY
@@ -64,8 +64,8 @@ run full fastboot '\nYES\nERASE\n' -Mode Full -EfiEsp "$T/efiesp" -OfficialDir "
 check full 'exit code 0' '[ "$(cat rc)" = 0 ]'
 check full 'BCD replaced by the official one' 'cmp -s "$OFFICIAL/DATA/BCD" "$T/efiesp/EFI/Microsoft/BOOT/BCD"'
 check full 'LK (with the menu), Stage2, bootshim, developermenu, ui copied' 'cmp -s "$REPO/lk/emmc_appsboot.mbn" "$T/efiesp/emmc_appsboot.mbn" && cmp -s "$OFFICIAL/DATA/Stage2.efi" "$T/efiesp/Stage2.efi" && cmp -s "$OFFICIAL/DATA/bootshim.efi" "$T/efiesp/Windows/System32/BOOT/bootshim.efi" && cmp -s "$OFFICIAL/DATA/developermenu.efi" "$T/efiesp/Windows/System32/BOOT/developermenu.efi" && [ -f "$T/efiesp/Windows/System32/BOOT/ui/boot.ums.waiting.bmpx" ]'
-check full 'original BCD backed up' 'grep -q original-bcd "$REPO"/backups/cityman-*/EFIESP/EFI/Microsoft/BOOT/BCD'
-check full '15 provisioning partitions pulled + SHA256SUMS' '[ "$(ls "$REPO"/backups/cityman-*/provisioned/*.bin | wc -l)" = 15 ] && ls "$REPO"/backups/cityman-*/provisioned/SHA256SUMS'
+check full 'original BCD backed up' 'grep -q original-bcd "$REPO"/backups/talkman-*/EFIESP/EFI/Microsoft/BOOT/BCD'
+check full '15 provisioning partitions pulled + SHA256SUMS' '[ "$(ls "$REPO"/backups/talkman-*/provisioned/*.bin | wc -l)" = 15 ] && ls "$REPO"/backups/talkman-*/provisioned/SHA256SUMS'
 check full 'fixed partition.sh (LF) was run' '[ -f partitioned ]'
 check full 'official TWRP booted first, then A16 TWRP' 'grep -c "fastboot boot" calls.log | grep -qx 2 && grep -q "fastboot boot .*DATA/twrp.img" calls.log'
 check full 'recovery = A16 TWRP, modem = official modem.img' 'grep -qx "recovery $TWRP_SHA" flashed && grep -qx "modem $MODEM_SHA" flashed'
@@ -88,7 +88,7 @@ rm -rf "$T/efiesp"; mkdir -p "$T/efiesp/EFI/Microsoft/BOOT" "$T/efiesp/Windows/S
 FAKE_LK_BAD= run full-stop fastboot '\nYES\nno\n' -Mode Full -EfiEsp "$T/efiesp" -OfficialDir "$T/official"
 check full-stop 'exit code 1' '[ "$(cat rc)" = 1 ]'
 check full-stop 'partition.sh not run' '[ ! -f partitioned ]'
-check full-stop 'backup done before asking' '[ "$(ls "$REPO"/backups/cityman-*/provisioned/*.bin | wc -l)" = 15 ]'
+check full-stop 'backup done before asking' '[ "$(ls "$REPO"/backups/talkman-*/provisioned/*.bin | wc -l)" = 15 ]'
 rm -rf "$REPO/backups"
 
 # 4. Clean install from Android.
@@ -121,7 +121,7 @@ check update-keeplk 'exit code 0, LK not read nor written' '[ "$(cat rc)" = 0 ] 
 # 7. Update over LineageOS 18.1: asks, user refuses.
 FAKE_INSTALLED='sdk=30 lineage=18.1 device=talkman' run update-other device 'no\n' -Mode Update
 check update-other 'exit code 1, no sideload' '[ "$(cat rc)" = 1 ] && [ ! -f installed ]'
-check update-other 'message about LineageOS 23.2' 'grep -q "not the LineageOS 23.2 cityman build" out.txt'
+check update-other 'message about LineageOS 23.2' 'grep -q "not the LineageOS 23.2 talkman build" out.txt'
 
 # 8. Update starting from fastboot.
 run update-fb fastboot '' -Mode Update
@@ -151,7 +151,7 @@ with zipfile.ZipFile(sys.argv[1], 'w') as z:
     z.writestr('boot.img', b'ANDROID!')
 PY
 run other-dev device '' -Mode Update -Rom "$T/other.zip" -RomSha256 "$(sha256sum "$T/other.zip" | cut -c1-64)"
-check other-dev 'exit code 1, message' '[ "$(cat rc)" = 1 ] && grep -q "not for the Lumia 950 XL" out.txt'
+check other-dev 'exit code 1, message' '[ "$(cat rc)" = 1 ] && grep -q "not for the Lumia 950" out.txt'
 
 # 13. Full install resumed after partitioning (phone in LK).
 run resume-modem fastboot '' -Mode Full -Resume Modem -OfficialDir "$T/official"
@@ -195,18 +195,18 @@ PY2
 GAPPS_SHA=$(sha256sum "$GAPPS" | cut -c1-64)
 
 # 18. Update over a system with GApps, no GApps zip: stops before writing anything.
-FAKE_INSTALLED='sdk=36 lineage=23.2 device=cityman gapps=yes' run update-gapps-missing device '' -Mode Update
+FAKE_INSTALLED='sdk=36 lineage=23.2 device=talkman gapps=yes' run update-gapps-missing device '' -Mode Update
 check update-gapps-missing 'exit code 1, no sideload' '[ "$(cat rc)" = 1 ] && [ ! -f installed ]'
 check update-gapps-missing 'message about GApps' 'grep -q "has Google apps (GApps)" out.txt && grep -q "gapps" out.txt'
 
 # 19. Update over a system with GApps, GApps zip given: ROM then GApps.
-FAKE_INSTALLED='sdk=36 lineage=23.2 device=cityman gapps=yes' run update-gapps device '' -Mode Update -Gapps "$GAPPS"
+FAKE_INSTALLED='sdk=36 lineage=23.2 device=talkman gapps=yes' run update-gapps device '' -Mode Update -Gapps "$GAPPS"
 check update-gapps 'exit code 0' '[ "$(cat rc)" = 0 ]'
 check update-gapps 'ROM then GApps sideloaded, rebooted' 'diff <(printf "sideload %s\nsideload %s\n" $ROM_SHA $GAPPS_SHA) installed && [ "$(cat state)" = off ]'
 check update-gapps 'GApps result read from its own log lines' 'grep -q "helper.sh sideload-result 1" calls.log'
 
 # 20. -NoGapps: update anyway, with a warning.
-FAKE_INSTALLED='sdk=36 lineage=23.2 device=cityman gapps=yes' run update-nogapps device '' -Mode Update -NoGapps
+FAKE_INSTALLED='sdk=36 lineage=23.2 device=talkman gapps=yes' run update-nogapps device '' -Mode Update -NoGapps
 check update-nogapps 'exit code 0, ROM only, warning' '[ "$(cat rc)" = 0 ] && [ "$(cat installed)" = "sideload $ROM_SHA" ] && grep -q "NoGapps was given" out.txt'
 
 # 21. Clean install with GApps.

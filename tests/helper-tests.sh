@@ -1,13 +1,13 @@
 #!/bin/sh
-# Unit tests for device/cityman-a16-helper.sh on a fake sysfs/by-name tree.
+# Unit tests for device/talkman-a16-helper.sh on a fake sysfs/by-name tree.
 # Run with the shell to test, e.g. busybox:  docker run --rm -v "$PWD:/r:ro" alpine sh /r/tests/helper-tests.sh
 # Commands that need mount (check-provision, installed-version, LK checks, lk-sha on a
 # real aboot) are not covered.
 HERE=$(cd "$(dirname "$0")" && pwd)
-H="$HERE/../device/cityman-a16-helper.sh"
+H="$HERE/../device/talkman-a16-helper.sh"
 T=$(mktemp -d)
 PASS=0; FAIL=0
-export CITYMAN_SYSBLOCK="$T/sys" CITYMAN_BYNAME="$T/byname" CITYMAN_DEVBLOCK="$T/dev" CITYMAN_DISK="$T/disk" CITYMAN_FAKE_GPT="$T/gpt"
+export TALKMAN_SYSBLOCK="$T/sys" TALKMAN_BYNAME="$T/byname" TALKMAN_DEVBLOCK="$T/dev" TALKMAN_DISK="$T/disk" TALKMAN_FAKE_GPT="$T/gpt"
 mkdir -p "$T/bin" "$T/byname"
 for t in mkfs.fat mke2fs; do printf '#!/bin/sh\nexit 0\n' > "$T/bin/$t"; chmod +x "$T/bin/$t"; done
 # Fake parted: one line per partition, like 'parted print' (or 'parted -m' with -m).
@@ -15,13 +15,13 @@ for t in mkfs.fat mke2fs; do printf '#!/bin/sh\nexit 0\n' > "$T/bin/$t"; chmod +
 # session: sysfs has no PARTNAME for them), otherwise from sysfs.
 cat > "$T/bin/parted" <<'P'
 #!/bin/sh
-[ -n "$CITYMAN_FAKE_PARTED_FAIL" ] && exit 1
+[ -n "$TALKMAN_FAKE_PARTED_FAIL" ] && exit 1
 names() {
-    if [ -f "$CITYMAN_FAKE_GPT" ]; then cat "$CITYMAN_FAKE_GPT"
-    else for u in "$CITYMAN_SYSBLOCK"/mmcblk0p*/uevent; do sed -n 's/^PARTNAME=//p' "$u"; done; fi
+    if [ -f "$TALKMAN_FAKE_GPT" ]; then cat "$TALKMAN_FAKE_GPT"
+    else for u in "$TALKMAN_SYSBLOCK"/mmcblk0p*/uevent; do sed -n 's/^PARTNAME=//p' "$u"; done; fi
 }
 case " $* " in
-    *" -m "*) echo "BYT;"; echo "$CITYMAN_DISK:1000s:sd/mmc:512:512:gpt:MMC:;"
+    *" -m "*) echo "BYT;"; echo "$TALKMAN_DISK:1000s:sd/mmc:512:512:gpt:MMC:;"
         n=1; names | while read -r p; do echo "$n:1s:2s:1s::$p:;"; n=$((n+1)); done ;;
     *) echo "Model: MMC (sd/mmc)"; echo "Number  Start  End  Size  File system  Name  Flags"
         n=1; names | while read -r p; do echo " $n  1MB  2MB  1MB  $p"; n=$((n+1)); done ;;
@@ -87,10 +87,10 @@ mkparts $PROV EFIESP $ANDR
 i=17; for n in $ANDR; do sed -i '/^PARTNAME=/d' "$T/sys/mmcblk0p$i/uevent"; i=$((i + 1)); done
 printf '%s\n' $PROV EFIESP $ANDR > "$T/gpt"
 expect 'check-android: names from the GPT when sysfs has none (new partitions)' '^RESULT=OK$' sh "$H" check-android
-expect 'check-android: sysfs alone misses them (the bug seen on the phone)' '^RESULT=FAIL:partition aboot is missing' env CITYMAN_FAKE_PARTED_FAIL=1 sh "$H" check-android
+expect 'check-android: sysfs alone misses them (the bug seen on the phone)' '^RESULT=FAIL:partition aboot is missing' env TALKMAN_FAKE_PARTED_FAIL=1 sh "$H" check-android
 rm -f "$T/gpt"
 mkparts $PROV EFIESP $ANDR
-expect 'check-android: falls back to sysfs without parted' '^RESULT=OK$' env CITYMAN_FAKE_PARTED_FAIL=1 sh "$H" check-android
+expect 'check-android: falls back to sysfs without parted' '^RESULT=OK$' env TALKMAN_FAKE_PARTED_FAIL=1 sh "$H" check-android
 
 mkparts boot
 want=$(head -c 8192 "$T/byname/boot" | sha256sum | cut -d' ' -f1)
@@ -102,7 +102,7 @@ expect 'boot-sha: rejects a bad size' '^RESULT=FAIL:usage' sh "$H" boot-sha 12a
 if [ -w /tmp ] && [ ! -e /tmp/recovery.log ]; then
     printf 'I:Installing zip\nscript succeeded: result was [1.000000]\nUpdater process ended with RC=0\nInstall took 211 second(s).\n' > /tmp/recovery.log
     expect 'sideload-result: success' '^RESULT=OK$' sh "$H" sideload-result
-    printf 'E3004: This package is for device: cityman\nscript aborted: E3004\nUpdater process ended with ERROR: 1\nError installing zip file\n' > /tmp/recovery.log
+    printf 'E3004: This package is for device: talkman\nscript aborted: E3004\nUpdater process ended with ERROR: 1\nError installing zip file\n' > /tmp/recovery.log
     expect 'sideload-result: abort' '^RESULT=FAIL:TWRP reports' sh "$H" sideload-result
     printf 'I:something else\n' > /tmp/recovery.log
     expect 'sideload-result: no result line' '^RESULT=FAIL:the TWRP log has no success line' sh "$H" sideload-result
@@ -117,7 +117,7 @@ if [ -w /tmp ] && [ ! -e /tmp/recovery.log ]; then
     printf 'I:Installing zip\nUpdater process ended with RC=0\nI:Installing zip\n' > /tmp/recovery.log
     expect 'sideload-result FROM: earlier success does not count' '^RESULT=FAIL:the TWRP log has no success line' sh "$H" sideload-result 2
     expect 'sideload-result FROM: rejects a bad value' '^RESULT=FAIL:usage' sh "$H" sideload-result 2x
-    rm -f /tmp/recovery.log /tmp/cityman-sideload.log
+    rm -f /tmp/recovery.log /tmp/talkman-sideload.log
 else
     echo "  skip sideload-result (/tmp/recovery.log exists or /tmp not writable)"
 fi

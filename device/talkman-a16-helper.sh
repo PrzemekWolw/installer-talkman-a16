@@ -1,5 +1,5 @@
 #!/sbin/sh
-# cityman-a16-helper.sh - runs inside TWRP on the Lumia 950 XL (cityman).
+# talkman-a16-helper.sh - runs inside TWRP on the Lumia 950 (talkman).
 #
 # installer.ps1 pushes this file to /tmp and calls it over adb. The adbd of the
 # Android4Lumia950 TWRP does not return remote exit codes, so every command ends
@@ -9,11 +9,11 @@
 #
 # POSIX sh, busybox applets only (TWRP 3.7.0_9-0 ramdisk).
 
-BYNAME=${CITYMAN_BYNAME:-/dev/block/platform/soc.0/f9824900.sdhci/by-name}
-BOOTDEVICE=${CITYMAN_BOOTDEVICE:-/dev/block/bootdevice/by-name}
-SYSBLOCK=${CITYMAN_SYSBLOCK:-/sys/class/block}
-DEVBLOCK=${CITYMAN_DEVBLOCK:-/dev/block}
-DISK=${CITYMAN_DISK:-/dev/block/mmcblk0}
+BYNAME=${TALKMAN_BYNAME:-/dev/block/platform/soc.0/f9824900.sdhci/by-name}
+BOOTDEVICE=${TALKMAN_BOOTDEVICE:-/dev/block/bootdevice/by-name}
+SYSBLOCK=${TALKMAN_SYSBLOCK:-/sys/class/block}
+DEVBLOCK=${TALKMAN_DEVBLOCK:-/dev/block}
+DISK=${TALKMAN_DISK:-/dev/block/mmcblk0}
 
 # Partitions dumped by the official partition.sh (dump_provisioned).
 PROVISIONED="APDP DBI DDR DPO DPP LIMITS MODEM_FS1 MODEM_FS2 MODEM_FSC MODEM_FSG MSADP SEC SSD UEFI_BS_NV UEFI_RT_NV"
@@ -72,7 +72,7 @@ need_tool() {
 cmd_check_windows() {
     need_tool parted dd sha256sum mkfs.fat mke2fs
     for p in $PROVISIONED; do
-        has_part "$p" || fail "partition $p not found: this does not look like a Lumia 950 XL with Windows"
+        has_part "$p" || fail "partition $p not found: this does not look like a Lumia 950 with Windows"
         [ -e "$BYNAME/$p" ] || fail "$BYNAME/$p is missing"
     done
     has_part EFIESP || fail "EFIESP partition not found"
@@ -112,7 +112,7 @@ cmd_backup() {
 # LK (emmc_appsboot.mbn) in the aboot partition; $1 = expected SHA-256.
 lk_matches() {
     dev=$(part_dev aboot) || return 1
-    mnt=/tmp/cityman-aboot
+    mnt=/tmp/talkman-aboot
     mkdir -p "$mnt"
     umount "$mnt" 2>/dev/null
     mount -t vfat -o ro "$dev" "$mnt" 2>/dev/null || return 1
@@ -151,7 +151,7 @@ cmd_put_lk() {
     [ -f "$file" ] || fail "usage: put-lk FILE SHA256"
     [ "$(sha_file "$file")" = "$want" ] || fail "the LK file sent to the phone is damaged"
     dev=$(part_dev aboot) || fail "aboot partition not found"
-    mnt=/tmp/cityman-aboot
+    mnt=/tmp/talkman-aboot
     mkdir -p "$mnt"
     umount "$mnt" 2>/dev/null
     if ! mount -t vfat "$dev" "$mnt" 2>/dev/null; then
@@ -169,7 +169,7 @@ cmd_put_lk() {
 # Clean/Update: SHA-256 of the LK in aboot, "none" when there is no LK file.
 cmd_lk_sha() {
     dev=$(part_dev aboot) || fail "aboot partition not found"
-    mnt=/tmp/cityman-aboot
+    mnt=/tmp/talkman-aboot
     mkdir -p "$mnt"
     umount "$mnt" 2>/dev/null
     mount -t vfat -o ro "$dev" "$mnt" 2>/dev/null || fail "cannot mount the aboot partition"
@@ -197,7 +197,7 @@ cmd_pre_provision() {
 # After the official provision.sh: MAC files in persist, modem copies in place.
 cmd_check_provision() {
     pdev=$(part_dev persist) || fail "persist partition not found"
-    mnt=/tmp/cityman-persist
+    mnt=/tmp/talkman-persist
     mkdir -p "$mnt"
     umount "$mnt" 2>/dev/null
     mount -o ro "$pdev" "$mnt" 2>/dev/null || fail "cannot mount persist"
@@ -224,7 +224,7 @@ cmd_check_provision() {
 
 # Update mode: what is installed now (reads the system partition, read-only).
 cmd_installed_version() {
-    mnt=/tmp/cityman-system
+    mnt=/tmp/talkman-system
     mkdir -p "$mnt"
     umount "$mnt" 2>/dev/null
     mount -t ext4 -o ro "$BYNAME/system" "$mnt" 2>/dev/null || fail "cannot mount the system partition"
@@ -283,7 +283,7 @@ cmd_sideload_result() {
     esac
     log=/tmp/recovery.log
     [ -f "$log" ] || fail "TWRP log /tmp/recovery.log not found"
-    part=/tmp/cityman-sideload.log
+    part=/tmp/talkman-sideload.log
     tail -n +$((from + 1)) "$log" > "$part"
     grep -E 'script succeeded|script aborted|Updater process ended|Install took|E[0-9]{4}:|Error installing zip' "$part" \
         | tail -n 8 | sed 's/^/LOG /'

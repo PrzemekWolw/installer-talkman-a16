@@ -1,7 +1,7 @@
-# LineageOS 23.2 (Android 16) installer for the Lumia 950 XL (cityman)
+# LineageOS 23.2 (Android 16) installer for the Lumia 950 (talkman)
 
 A Windows installer for the unofficial LineageOS 23.2 (Android 16) port to the
-Lumia 950 XL. It follows the [official Android4Lumia950 LK installer](https://github.com/Android4Lumia950/installer/tree/cityman-temp)
+Lumia 950. It follows the [official Android4Lumia950 LK installer](https://github.com/Android4Lumia950/installer/tree/cityman-temp)
 (branch `cityman-temp`) up to the point where that installer asks you to sideload
 a ROM. From there it uses the Android 16 TWRP instead of flashing the LineageOS 18.1
 kernel: Android 16's installer aborts on the older TWRP kernel (no `MADV_WIPEONFORK`).
@@ -18,8 +18,8 @@ Experimental. It erases Windows on the phone (full install) or all user data
 | **Update** | This LineageOS 23.2 port | Android 16 TWRP, ROM | Kept |
 
 **Bootloader menu.** Every mode installs the LK in `lk\` (lk2nd with a driver for the
-950 XL panel): in fastboot the phone shows the lk2nd menu, Continue, Reboot, Recovery,
-Bootloader and Power off, with the volume keys to move and the power key to select.
+950 Duke panel): in fastboot the phone shows the lk2nd menu, Reboot, Continue, Recovery,
+Bootloader, EDL and Shutdown, with the volume keys to move and the power key to select.
 The official LK leaves the screen black there. Full writes it to EFIESP in place of
 the official LK. Clean and Update read the LK in the `aboot` partition and replace it
 when it is a different one (for example the official LK), before the ROM;
@@ -47,8 +47,8 @@ Download this repository, then put next to `installer.bat`:
 
 | Folder | File | Where from |
 |---|---|---|
-| `rom\` | `lineage-23.2-YYYYMMDD-UNOFFICIAL-cityman.zip` and its `SHA256SUMS` | ROM download page |
-| `twrp\` | `twrp-cityman-a16.img` | [release page](https://github.com/giannoccarol/android_device_msft_cityman/releases) of the device tree |
+| `rom\` | `lineage-23.2-YYYYMMDD-UNOFFICIAL-talkman.zip` and its `SHA256SUMS` | ROM download page |
+| `twrp\` | `twrp-cityman-a16.img` | [release page](https://github.com/giannoccarol/android_device_msft_cityman/releases) of the cityman device tree (the Android 16 TWRP built for the 950 XL; there is no talkman build yet) |
 | `official\` | the official installer at commit `5c215fd` | downloaded by the installer in full mode (about 110 MB), or put it there yourself |
 | `gapps\` | optional: one GApps zip for Android 16, arm64 (for example NikGapps core) | the GApps project's page |
 | `lk\` | `emmc_appsboot.mbn`, LK with the bootloader menu on screen | included in this repository (see [Bootloader (LK)](#bootloader-lk)) |
@@ -70,13 +70,13 @@ of `cityman-temp`, the version this installer was checked with.
 Double-click `installer.bat` and choose the mode, or pass options:
 
 ```
-installer.bat -Mode Update -Rom D:\roms\lineage-23.2-20261030-UNOFFICIAL-cityman.zip
+installer.bat -Mode Update -Rom D:\roms\lineage-23.2-20261030-UNOFFICIAL-talkman.zip
 ```
 
 | Option | Meaning |
 |---|---|
 | `-Mode Full\|Clean\|Update` | skip the menu |
-| `-Rom <zip>` | ROM zip (default: the only `lineage-23.2-*-cityman.zip` in `rom\`) |
+| `-Rom <zip>` | ROM zip (default: the only `lineage-23.2-*-talkman.zip` in `rom\`) |
 | `-RomSha256 <hash>` | expected SHA-256 of the zip, if there is no `SHA256SUMS` file |
 | `-Gapps <zip>` | GApps zip sideloaded after the ROM (default: the only `.zip` in `gapps\`) |
 | `-NoGapps` | update without GApps even if the installed system has them (Android may not boot until you install them or format data) |
@@ -105,7 +105,7 @@ A log of each run is written to `logs\`.
    "Android" device, install the USB driver.
 5. The installer boots the official TWRP, saves the 15 provisioning partitions
    (`APDP DBI DDR DPO DPP LIMITS MODEM_FS1 MODEM_FS2 MODEM_FSC MODEM_FSG MSADP SEC SSD
-   UEFI_BS_NV UEFI_RT_NV`) to `backups\cityman-<date>\provisioned\` and checks each copy
+   UEFI_BS_NV UEFI_RT_NV`) to `backups\talkman-<date>\provisioned\` and checks each copy
    against the phone. Nothing is erased before this backup is complete.
 6. After you type `ERASE`, it runs the official `partition.sh`: MainOS, Data and MMOS
    are deleted and the Android partitions created; LK moves from EFIESP to `aboot`.
@@ -123,7 +123,7 @@ A log of each run is written to `logs\`.
 Clean and Update start at step 8 (without provisioning): the installer puts the phone
 in LK (`adb reboot bootloader` if it is in Android or TWRP), boots the Android 16 TWRP
 and goes on from there. Update reads the installed system first and asks before
-installing over anything that is not LineageOS 23.x for cityman; it also stops if that
+installing over anything that is not LineageOS 23.x for talkman; it also stops if that
 system has GApps and no GApps zip was given.
 
 The first boot takes several minutes, longer after a clean install.
@@ -131,10 +131,9 @@ The first boot takes several minutes, longer after a clean install.
 ## Bootloader (LK)
 
 `lk\emmc_appsboot.mbn` is lk2nd built as lk1st (the first bootloader after the boot shim)
-for the Lumia 950 XL, from the
+for the Lumia 950, from the
 [`cityman` branch of giannoccarol/lk2nd-cityman](https://github.com/giannoccarol/lk2nd-cityman/tree/cityman)
-(see `lk\README.txt` for the commit and build options). It is the official LK
-(Android4Lumia950 lk2nd `80dcd67`) with a driver for the 950 XL panel added:
+(see `lk\README.txt` for the commit and build options), with a driver for the 950 Duke panel:
 
 - the UEFI switches the display off before LK starts, so the official LK cannot reuse
   the screen and fastboot stays black; this LK powers the panel up again (the same rails
@@ -203,10 +202,10 @@ SHA-256 in `checksums.sha256`, or from TWRP mount `aboot` (vfat) and copy the of
 - If a full install stops before you type `ERASE`, nothing was erased, but the phone
   starts LK instead of Windows. Leave it connected and run
   `installer.bat -Mode Full -Resume Partition`. To go back to Windows instead, copy the
-  files from `backups\cityman-<date>\EFIESP` (first run) back to the phone's EFIESP
+  files from `backups\talkman-<date>\EFIESP` (first run) back to the phone's EFIESP
   in mass storage mode.
 - The TWRP adbd does not return exit codes, so the commands the installer runs on the
-  phone ([`device/cityman-a16-helper.sh`](device/cityman-a16-helper.sh)) print a
+  phone ([`device/talkman-a16-helper.sh`](device/talkman-a16-helper.sh)) print a
   `RESULT=OK` or `RESULT=FAIL:` line that the installer reads.
 - If a full install stops, the message says how to go on. With the phone in LK,
   `installer.bat -Mode Full -Resume Partition` continues after the EFIESP step and
@@ -241,7 +240,7 @@ SHA-256 in `checksums.sha256`, or from TWRP mount `aboot` (vfat) and copy the of
 - **Android4Lumia950** - djokcho, EpicLPer, j0sh1x and the community: the Lumia 950/950 XL
   Android port and the [LK installer](https://github.com/Android4Lumia950/installer)
   this installer follows and whose files and scripts it downloads and runs (Developer
-  Menu, boot shim, Stage2, LK, BCD, `partition.sh`, `provision.sh`, modem image, cityman
+  Menu, boot shim, Stage2, LK, BCD, `partition.sh`, `provision.sh`, modem image, talkman
   TWRP). sonic011gamer (snaccy) for the `cityman-temp` branch (950 XL changes, TWRP with
   parted) and the installation video.
 - **TeamWin**: [TWRP](https://twrp.me). The Android 16 TWRP is the Android4Lumia950

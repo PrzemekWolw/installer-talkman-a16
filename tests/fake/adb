@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fake adb for tests/run-flow-tests.sh: a Lumia 950 XL with LK and TWRP.
+# Fake adb for tests/run-flow-tests.sh: a Lumia 950 with LK and TWRP.
 # State lives in $FAKE_STATE: state (fastboot|booting|recovery|sideload|device|off|looping).
 # looping = Android in a boot loop: adb sees it only now and then.
 S=${FAKE_STATE:?}
@@ -49,13 +49,13 @@ esac
 
 need_recovery
 case "$cmd" in
-    'echo cityman-shell-ok') echo cityman-shell-ok ;;
-    'twrp print cityman-twrp-ready')
+    'echo talkman-shell-ok') echo talkman-shell-ok ;;
+    'twrp print talkman-twrp-ready')
         # First call: TWRP GUI not up yet. FAKE_ORS_DOWN: it never comes up.
         if [ -n "${FAKE_ORS_DOWN:-}" ] || [ "$(count ors)" -eq 1 ]; then
             echo "TWRP does not appear to be running. Waiting for TWRP to start . . ."
         else
-            echo "cityman-twrp-ready"; echo "Done processing script file"
+            echo "talkman-twrp-ready"; echo "Done processing script file"
         fi ;;
     'twrp sideload')
         # First attempt is lost (the race seen on the phone), the second works.
@@ -73,14 +73,14 @@ case "$cmd" in
         ! grep -q $'\r' "$S/remote/partition.sh" || { echo "partition.sh has CR"; exit 0; }
         echo "Creating Android partitions"; touch "$S/partitioned" ;;
     'cd / && bash /tmp/provision.sh') touch "$S/provisioned" ;;
-    'bash /tmp/cityman-a16-helper.sh '*)
+    'bash /tmp/talkman-a16-helper.sh '*)
         # The first FAKE_HELPER_DROP helper calls lose the connection, as when
         # TWRP restarts its USB connection while it starts.
         if [ "${FAKE_HELPER_DROP:-0}" -gt 0 ] && [ "$(count drop)" -le "$FAKE_HELPER_DROP" ]; then
             echo "error: closed" >&2; exit 1
         fi
-        [ -f "$S/remote/cityman-a16-helper.sh" ] || { echo "bash: /tmp/cityman-a16-helper.sh: not found"; exit 0; }
-        set -- ${cmd#bash /tmp/cityman-a16-helper.sh }
+        [ -f "$S/remote/talkman-a16-helper.sh" ] || { echo "bash: /tmp/talkman-a16-helper.sh: not found"; exit 0; }
+        set -- ${cmd#bash /tmp/talkman-a16-helper.sh }
         case "$1" in
             check-windows) echo "RESULT=OK:Data" ;;
             backup)
@@ -97,7 +97,7 @@ case "$cmd" in
                 else echo "RESULT=OK:${FAKE_LK_SHA:-392cabea0594c0b37f3986527ad95b6b480a554a81b7621587f9c1f11cf2fa6f}"; fi ;;
             pre-provision) echo RESULT=OK ;;
             check-provision) echo RESULT=OK ;;
-            installed-version) echo "RESULT=OK:${FAKE_INSTALLED:-sdk=36 lineage=23.2 device=cityman gapps=no}" ;;
+            installed-version) echo "RESULT=OK:${FAKE_INSTALLED:-sdk=36 lineage=23.2 device=talkman gapps=no}" ;;
             log-lines) echo "RESULT=OK:$(cat "$S/installed" 2>/dev/null | wc -l)" ;;
             data-check) echo RESULT=OK:formatted ;;
             sideload-result)

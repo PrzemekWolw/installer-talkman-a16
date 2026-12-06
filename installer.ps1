@@ -14,8 +14,10 @@
     Update  Phone already on this LineageOS 23.2 port. Boots the Android 16 TWRP
             and sideloads the ROM. Data is kept.
 
-    Bootloader: the LK in the 'lk' folder is for the 950 XL panel and is not
-    written. The Lumia 950 keeps the bootloader it already has.
+    Bootloader: every mode installs the LK in the 'lk' folder (lk2nd for the 950 panel:
+    the fastboot menu is shown on screen). Full writes it to EFIESP instead of the
+    official LK; Clean and Update replace the LK in the aboot partition when it is a
+    different one, unless -KeepLk is given.
 
     Google apps: put the GApps zip in the 'gapps' folder (or pass -Gapps) and it is
     sideloaded right after the ROM. An update over a system with GApps needs it:
@@ -78,8 +80,8 @@ $PlatformToolsVersion = '37.0.1'
 $PlatformToolsZip = "platform-tools_r$PlatformToolsVersion-win.zip"
 $PlatformToolsZipUrl = "https://dl.google.com/android/repository/$PlatformToolsZip"
 $UsbDriverUrl = 'https://developer.android.com/studio/run/win-usb'
-$RemoteHelper = '/tmp/cityman-a16-helper.sh'
-# LK with the bootloader menu on screen (lk2nd, branch cityman; see lk/README.txt).
+$RemoteHelper = '/tmp/talkman-a16-helper.sh'
+# LK with the bootloader menu on screen (lk2nd, branch cityman, lk1st-msm8992 for the 950; see lk/README.txt).
 $LkRel = 'lk/emmc_appsboot.mbn'
 $LkSourceUrl = 'https://github.com/giannoccarol/lk2nd-cityman/tree/cityman'
 $Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -438,9 +440,9 @@ function Send-File([string]$Local, [string]$Remote) {
 
 # Pushes the helper script (LF line endings) to TWRP's /tmp.
 function Send-Helper {
-    $src = Join-Parts @($Root, 'device', 'cityman-a16-helper.sh')
+    $src = Join-Parts @($Root, 'device', 'talkman-a16-helper.sh')
     if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { Stop-Install "Missing file: $src" }
-    $dst = Join-Parts @($script:WorkDir, 'cityman-a16-helper.sh')
+    $dst = Join-Parts @($script:WorkDir, 'talkman-a16-helper.sh')
     Save-LfText $dst (Get-LfText $src)
     Send-File $dst $RemoteHelper
 }
@@ -451,8 +453,8 @@ function Wait-TwrpShell([int]$TimeoutSec) {
     if (-not (Wait-AdbState @('recovery') $TimeoutSec '')) { return $false }
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $deadline) {
-        $r = Invoke-Tool $script:Adb @('shell', 'echo cityman-shell-ok') 15
-        if (-not $r.TimedOut -and $r.Out -match 'cityman-shell-ok') {
+        $r = Invoke-Tool $script:Adb @('shell', 'echo talkman-shell-ok') 15
+        if (-not $r.TimedOut -and $r.Out -match 'talkman-shell-ok') {
             Send-Helper
             return $true
         }
@@ -513,8 +515,8 @@ function Wait-Twrp([switch]$NeedOrs) {
     $deadline = (Get-Date).AddSeconds(120)
     $shellOk = $false
     while ((Get-Date) -lt $deadline) {
-        $r = Invoke-Tool $script:Adb @('shell', 'echo cityman-shell-ok') 15
-        if (-not $r.TimedOut -and $r.Out -match 'cityman-shell-ok') { $shellOk = $true; break }
+        $r = Invoke-Tool $script:Adb @('shell', 'echo talkman-shell-ok') 15
+        if (-not $r.TimedOut -and $r.Out -match 'talkman-shell-ok') { $shellOk = $true; break }
         Start-Sleep -Seconds 3
     }
     if (-not $shellOk) { Stop-Install 'TWRP is on adb but its shell does not answer. Reboot the phone to the bootloader and run the installer again.' }
@@ -525,7 +527,7 @@ function Wait-Twrp([switch]$NeedOrs) {
         $said = ''
         while ((Get-Date) -lt $deadline) {
             # Blocks while the TWRP interface is not up; returns once TWRP reads commands.
-            $r = Invoke-Tool $script:Adb @('shell', 'twrp print cityman-twrp-ready') 20
+            $r = Invoke-Tool $script:Adb @('shell', 'twrp print talkman-twrp-ready') 20
             $said = (($r.Out + ' ' + $r.Err) -replace '\s+', ' ').Trim()
             if ($r.TimedOut) { $said = ("no answer within 20 s " + $said).Trim() }
             if (-not $r.TimedOut -and $r.ExitCode -eq 0 -and $said -notmatch 'does not appear to be running') {
@@ -600,7 +602,7 @@ function Resolve-Rom {
         $dir = Join-Parts @($Root, 'rom')
         $zips = @(Get-ChildItem -LiteralPath $dir -Filter 'lineage-23.2-*-talkman.zip' -File -ErrorAction SilentlyContinue)
         if ($zips.Count -eq 0) {
-            $zips = @(Get-ChildItem -LiteralPath $dir -Filter 'lineage-23.2-*-cityman.zip' -File -ErrorAction SilentlyContinue)
+            $zips = @(Get-ChildItem -LiteralPath $dir -Filter 'lineage-23.2-*-talkman.zip' -File -ErrorAction SilentlyContinue)
         }
         if ($zips.Count -eq 0) {
             Stop-Install "No ROM found. Put lineage-23.2-...-UNOFFICIAL-talkman.zip and its SHA256SUMS in $dir, or pass -Rom <path>."
@@ -649,7 +651,7 @@ function Resolve-Rom {
                 if ($l -match '^post-sdk-level=(\d+)') { $sdk = $Matches[1] }
             }
             $okDevice = $false
-            foreach ($d in ($devices -split ',')) { if ($d -eq 'talkman' -or $d -eq 'cityman') { $okDevice = $true } }
+            foreach ($d in ($devices -split ',')) { if ($d -eq 'talkman') { $okDevice = $true } }
             if ($devices -and -not $okDevice) {
                 Stop-Install "$name is for '$devices', not for the Lumia 950 (talkman)."
             }
@@ -866,8 +868,9 @@ function Install-Efiesp {
         @{ Src = 'ui/boot.ums.connected.bmpx'; Dst = (Join-Parts @($bootDir, 'ui', 'boot.ums.connected.bmpx')) },
         @{ Src = 'ui/boot.ums.disconnected.bmpx'; Dst = (Join-Parts @($bootDir, 'ui', 'boot.ums.disconnected.bmpx')) },
         @{ Src = 'ui/boot.ums.waiting.bmpx'; Dst = (Join-Parts @($bootDir, 'ui', 'boot.ums.waiting.bmpx')) },
+        @{ Path = $script:LkPath; Dst = (Join-Parts @($efi, 'emmc_appsboot.mbn')) }
     )
-    Confirm-Word "EFIESP: $efi. The BCD is replaced and the Developer Menu, boot shim and Stage2 are copied there (the files they replace are backed up first). The bootloader is not replaced." 'YES' 'Stopped before changing EFIESP. Nothing was written.'
+    Confirm-Word "EFIESP: $efi. The BCD is replaced and the Developer Menu, boot shim, Stage2 and LK (with the bootloader menu) are copied there (the files they replace are backed up first)." 'YES' 'Stopped before changing EFIESP. Nothing was written.'
 
     $bk = Join-Parts @($script:BackupDir, 'EFIESP')
     foreach ($c in $copies) {
@@ -904,7 +907,7 @@ function Backup-Provisioned {
     Write-Info 'Backing up the provisioning partitions (IMEI, MAC addresses, calibration)...'
     $dir = Join-Parts @($script:BackupDir, 'provisioned')
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    $r = Invoke-Helper 'backup /tmp/cityman-backup' 600 -Quiet
+    $r = Invoke-Helper 'backup /tmp/talkman-backup' 600 -Quiet
     $sums = @{}
     foreach ($l in $r.Lines) {
         if ($l -match '^SHA ([0-9a-f]{64}) (\S+)$') { $sums[$Matches[2]] = $Matches[1] }
@@ -914,7 +917,7 @@ function Backup-Provisioned {
         $name = "$p.bin"
         if (-not $sums.ContainsKey($name)) { Stop-Install "The phone did not back up $p. Nothing was erased." }
         $local = Join-Parts @($dir, $name)
-        $pull = Invoke-Tool $script:Adb @('pull', "/tmp/cityman-backup/$name", $local) 300
+        $pull = Invoke-Tool $script:Adb @('pull', "/tmp/talkman-backup/$name", $local) 300
         if ($pull.TimedOut -or $pull.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $local)) {
             Stop-Install "Could not copy the backup of $p to the PC: $(($pull.Out + ' ' + $pull.Err).Trim()). Nothing was erased."
         }
@@ -944,7 +947,7 @@ function Invoke-Partitioning {
         Stop-Install ("$m`n" +
             "Nothing was erased: Windows and its partitions are still on the phone, but the phone now starts LK instead of Windows.`n" +
             "To try again, leave the phone connected and run: installer.bat -Mode Full -Resume Partition`n" +
-            "To go back to Windows instead, start the phone in mass storage mode with WPInternals and copy the files from the EFIESP folder of the first run's backup (backups\cityman-<date>\EFIESP) back to the phone's EFIESP drive.")
+            "To go back to Windows instead, start the phone in mass storage mode with WPInternals and copy the files from the EFIESP folder of the first run's backup (backups\talkman-<date>\EFIESP) back to the phone's EFIESP drive.")
     }
 
     Confirm-Word "These Windows partitions will be DELETED: $found. Windows will no longer start. The Android partitions are created in their place." 'ERASE' "Stopped before partitioning. Nothing was erased. Backups: $($script:BackupDir)"
@@ -1025,9 +1028,29 @@ function Invoke-Provisioning {
     }
 }
 
-# The 950 XL LK is not written. It drives the XL panel, so the 950 bootloader screen stays black.
+# Clean and Update, in TWRP: replace the LK in aboot when it is not this installer's.
 function Update-Lk {
-    Write-Info 'LK in the aboot partition left as it is. The 950 XL LK drives the wrong panel.'
+    if ($KeepLk) {
+        Write-Info 'LK in the aboot partition left as it is (-KeepLk).'
+        return
+    }
+    Write-Step 'Bootloader (LK) with the menu on screen'
+    $r = Invoke-Helper 'lk-sha' 120 -AllowFail -Quiet
+    if (-not $r.Ok) {
+        Write-Warn "Could not read the LK in the aboot partition ($($r.Message)). LK is left as it is."
+        return
+    }
+    if ($r.Message -eq $script:LkSha) {
+        Write-Ok 'The LK in aboot is already this one.'
+        return
+    }
+    Write-Info 'Replacing the LK in the aboot partition: fastboot will show its menu on screen.'
+    Send-File $script:LkPath '/tmp/emmc_appsboot.mbn'
+    $fix = Invoke-Helper "put-lk /tmp/emmc_appsboot.mbn $($script:LkSha)" 120 -AllowFail
+    if (-not $fix.Ok) {
+        Stop-Install "LK could not be written to aboot: $($fix.Message). Do not reboot the phone (it is in TWRP): run the installer again, or ask for help."
+    }
+    Write-Ok 'LK updated.'
 }
 
 function Invoke-Wipe {
@@ -1109,12 +1132,12 @@ function Test-InstalledSystem {
         $g = 'without Google apps'
         if ($script:InstalledGapps) { $g = 'with Google apps (GApps)' }
         Write-Info "Installed: LineageOS '$los', Android SDK '$sdk', device '$dev', $g."
-        if ($sdk -match '^\d+$' -and [int]$sdk -ge 36 -and $los -like '23*' -and $dev -eq 'cityman') {
-            Write-Ok 'The phone runs LineageOS 23.x for cityman: data is kept.'
+        if ($sdk -match '^\d+$' -and [int]$sdk -ge 36 -and $los -like '23*' -and $dev -eq 'talkman') {
+            Write-Ok 'The phone runs LineageOS 23.x for talkman: data is kept.'
             Test-GappsNeeded
             return
         }
-        Write-Warn 'This is not the LineageOS 23.2 cityman build. Updating over another system without formatting data usually ends in a boot loop; use the Clean mode for that.'
+        Write-Warn 'This is not the LineageOS 23.2 talkman build. Updating over another system without formatting data usually ends in a boot loop; use the Clean mode for that.'
     } else {
         Write-Warn "Could not read the installed system: $($r.Message)."
     }
@@ -1186,7 +1209,7 @@ function Restart-Phone {
 
 function Invoke-Main {
     Write-Host ''
-    Write-Host 'LineageOS 23.2 (Android 16) installer for the Lumia 950 XL (cityman)' -ForegroundColor White
+    Write-Host 'LineageOS 23.2 (Android 16) installer for the Lumia 950 (talkman)' -ForegroundColor White
     Write-Host 'Unofficial, experimental. Your warranty is void; you do this at your own risk.'
 
     $mode = $Mode
@@ -1214,7 +1237,7 @@ function Invoke-Main {
     Write-Info "Mode: $mode. Log: $($script:LogFile)"
 
     if ($mode -eq 'Full') {
-        $script:BackupDir = Join-Parts @($Root, 'backups', "cityman-$Stamp")
+        $script:BackupDir = Join-Parts @($Root, 'backups', "talkman-$Stamp")
         New-Item -ItemType Directory -Force -Path $script:BackupDir | Out-Null
         Resolve-Official
         Write-Step 'Checking adb and fastboot'
